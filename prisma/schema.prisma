@@ -1,0 +1,190 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+// ==========================================
+// DATASOURCE & GENERATOR
+// ==========================================
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// ==========================================
+// ENUMS
+// ==========================================
+enum EstadoEquipo {
+  Operativo
+  En_reparacion
+  Fuera_de_servicio
+}
+
+enum PrioridadIncidencia {
+  Alta
+  Media
+  Baja
+}
+
+enum EstadoIncidencia {
+  Abierta
+  En_Proceso
+  Resuelta
+  Cerrada
+}
+
+enum EstadoSoporte {
+  Abierta
+  En_Proceso
+  Cerrada
+}
+
+// ==========================================
+// MODELOS
+// ==========================================
+
+// ROL
+model Rol {
+  Id_Rol      Int       @id @default(autoincrement())
+  Nombre      String    @unique
+  Descripcion String?
+  usuarios    Usuario[]
+}
+
+// USUARIO
+model Usuario {
+  Id_Usuario             Int        @id @default(autoincrement())
+  Nombre                 String
+  Correo                 String     @unique
+  Contrasena             String
+  Rol_Id                 Int
+  rol                    Rol        @relation(fields: [Rol_Id], references: [Id_Rol])
+
+  incidenciasCreada      Incidencias[] @relation("UsuarioCreador")
+  incidenciasResponsable Incidencias[] @relation("UsuarioResponsable")
+  historial              Historial_Incidencia[]
+  archivos               Archivos[]
+  diagnosticos           Diagnostico[]
+  notificaciones         Notificaciones[]
+  soportes               Soporte[]
+}
+
+// TIPO DE INCIDENCIA
+model Tipo_Incidencia {
+  Id_Tipo     Int           @id @default(autoincrement())
+  Nombre      String        @unique
+  incidencias Incidencias[]
+}
+
+// EQUIPO
+model Equipo {
+  Id_Equipo   Int           @id @default(autoincrement())
+  Nombre      String
+  Tipo        String
+  Marca       String?
+  Modelo      String?
+  Serie       String?       @unique
+  Ubicacion   String?
+  Estado      EstadoEquipo  @default(Operativo)
+
+  incidencias Incidencias[]
+}
+
+// INCIDENCIAS
+model Incidencias {
+  Id_Incidencia  Int                  @id @default(autoincrement())
+  Fecha          DateTime
+  Descripcion    String
+  Tipo_Id        Int
+  Prioridad      PrioridadIncidencia  @default(Media)
+  Estado         EstadoIncidencia     @default(Abierta)
+  Usuario_Id     Int
+  Responsable_Id Int?
+  Equipo_Id      Int?
+  Fecha_Creacion DateTime             @default(now())
+  Fecha_Cierre   DateTime?
+
+  tipo           Tipo_Incidencia      @relation(fields: [Tipo_Id], references: [Id_Tipo])
+  usuario        Usuario              @relation("UsuarioCreador", fields: [Usuario_Id], references: [Id_Usuario])
+  responsable    Usuario?             @relation("UsuarioResponsable", fields: [Responsable_Id], references: [Id_Usuario])
+  equipo         Equipo?              @relation(fields: [Equipo_Id], references: [Id_Equipo])
+
+  historial      Historial_Incidencia[]
+  archivos       Archivos[]
+  diagnosticos   Diagnostico[]
+
+
+  notificaciones Notificaciones[]
+}
+
+
+// HISTORIAL
+model Historial_Incidencia {
+  Id_Historial    Int              @id @default(autoincrement())
+  Incidencia_Id   Int
+  Fecha_Cambio    DateTime         @default(now())
+  Estado_Anterior EstadoIncidencia?
+  Estado_Nuevo    EstadoIncidencia?
+  Comentario      String?
+  Modificado_Por  Int
+
+  incidencia      Incidencias @relation(fields: [Incidencia_Id], references: [Id_Incidencia])
+  usuario         Usuario     @relation(fields: [Modificado_Por], references: [Id_Usuario])
+}
+
+// ARCHIVOS
+model Archivos {
+  Id_Archivo    Int       @id @default(autoincrement())
+  Incidencia_Id Int
+  Nombre        String
+  Ruta          String
+  Tipo          String?
+  Fecha_Subida  DateTime  @default(now())
+  Subido_Por    Int
+
+  incidencia    Incidencias @relation(fields: [Incidencia_Id], references: [Id_Incidencia])
+  usuario       Usuario     @relation(fields: [Subido_Por], references: [Id_Usuario])
+}
+
+// DIAGNOSTICO
+model Diagnostico {
+  Id_Diagnostico Int       @id @default(autoincrement())
+  Incidencia_Id  Int
+  Descripcion    String
+  Solucion       String?
+  Fecha          DateTime  @default(now())
+  Tecnico_Id     Int
+
+  incidencia     Incidencias @relation(fields: [Incidencia_Id], references: [Id_Incidencia])
+  tecnico        Usuario     @relation(fields: [Tecnico_Id], references: [Id_Usuario])
+}
+
+// NOTIFICACIONES
+model Notificaciones {
+  Id_Notificacion Int        @id @default(autoincrement())
+  Usuario_Id      Int
+  Incidencia_Id   Int?
+  Mensaje         String
+  Fecha           DateTime   @default(now())
+  Leida           Boolean    @default(false)
+
+  usuario         Usuario    @relation(fields: [Usuario_Id], references: [Id_Usuario])
+  incidencia      Incidencias? @relation(fields: [Incidencia_Id], references: [Id_Incidencia])
+}
+
+// SOPORTE
+model Soporte {
+  Id_Soporte  Int           @id @default(autoincrement())
+  Usuario_Id  Int
+  Tipo        String
+  Descripcion String
+  Fecha       DateTime      @default(now())
+  Estado      EstadoSoporte @default(Abierta)
+
+  usuario     Usuario       @relation(fields: [Usuario_Id], references: [Id_Usuario])
+}
